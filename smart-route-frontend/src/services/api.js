@@ -1,12 +1,24 @@
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
+const defaultOptions = {
+  headers: {
+    "Content-Type": "application/json",
+  },
+  credentials: "include", // ✅ required for CORS + sessions
+};
+
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json" },
+    ...defaultOptions,
     ...options,
   });
+
   const data = await res.json();
-  if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+
+  if (!res.ok) {
+    throw new Error(data.message || `HTTP ${res.status}`);
+  }
+
   return data;
 }
 
@@ -43,58 +55,38 @@ export async function getDriverRoute(vehicleId) {
   return request(`/driver/route/${vehicleId}`);
 }
 
-/**
- * Run VRP optimization.
- * Validates that returned routes are arrays of [lat, lon] pairs.
- */
+/** Run optimization */
 export async function optimizeRoutes(vehicles) {
   const data = await request("/optimize", {
     method: "POST",
     body: JSON.stringify({ vehicles }),
   });
 
-  if (data.status !== "success") throw new Error(data.message || "Optimization failed");
-  if (!Array.isArray(data.routes)) throw new Error("Invalid response: routes missing");
+  if (data.status !== "success") {
+    throw new Error(data.message || "Optimization failed");
+  }
 
-  // Validate each route is an array of valid [lat, lon] pairs
-  const valid = data.routes.filter(
-    (route) =>
-      Array.isArray(route) &&
-      route.length >= 2 &&
-      route.every(
-        (pt) =>
-          Array.isArray(pt) &&
-          pt.length === 2 &&
-          typeof pt[0] === "number" &&
-          typeof pt[1] === "number" &&
-          !isNaN(pt[0]) &&
-          !isNaN(pt[1])
-      )
-  );
-
-  return { ...data, routes: valid };
+  return data;
 }
 
-/** Get analytics data */
+/** Analytics */
 export async function getAnalytics() {
   return request("/analytics");
 }
 
-/** Get latest driver locations */
+/** Driver locations */
 export async function getDriverLocations() {
   return request("/driver/locations");
 }
 
-/** Persist optimization result to localStorage */
+/** Save result locally */
 export function saveResult(result) {
   try {
     localStorage.setItem("smartroute_result", JSON.stringify(result));
-  } catch {
-    // quota exceeded — fail silently
-  }
+  } catch {}
 }
 
-/** Load persisted result from localStorage */
+/** Load saved result */
 export function loadResult() {
   try {
     const raw = localStorage.getItem("smartroute_result");
@@ -104,34 +96,7 @@ export function loadResult() {
   }
 }
 
-/** Clear persisted result */
-export function clearResult() {
-  localStorage.removeItem("smartroute_result");
-}
-
-  return { ...data, routes: valid };
-}
-
-/** Persist optimization result to localStorage */
-export function saveResult(result) {
-  try {
-    localStorage.setItem("smartroute_result", JSON.stringify(result));
-  } catch {
-    // quota exceeded — fail silently
-  }
-}
-
-/** Load persisted result from localStorage */
-export function loadResult() {
-  try {
-    const raw = localStorage.getItem("smartroute_result");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Clear persisted result */
+/** Clear saved result */
 export function clearResult() {
   localStorage.removeItem("smartroute_result");
 }

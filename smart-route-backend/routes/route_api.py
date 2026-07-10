@@ -3,7 +3,7 @@ from services.optimization_service import run_optimization
 from utils.csv_loader import load_locations
 from models.database import db, User, Route, DriverLocation
 from flask_socketio import emit
-from app import socketio
+from extensions import socketio
 import json
 
 route_bp = Blueprint("route_bp", __name__)
